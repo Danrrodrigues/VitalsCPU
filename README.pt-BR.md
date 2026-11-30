@@ -64,26 +64,57 @@ dotnet publish src/VitalsCPU -c Release -r win-x64 --self-contained -o publish
 
 Precisa do .NET 10 SDK. Windows 10 1809+ ou Windows 11, x64.
 
-## Por que a temperatura quase sempre mostra `—`
+## Por que a temperatura quase sempre mostra `—`, e como resolver
 
-**Isso é uma limitação do Windows, não um bug do app.**
+**Isso é uma limitação do Windows, não um bug do app.** O Windows não expõe temperatura de
+CPU para programas comuns. Todo o resto aqui — CPU, memória, as listas de processos — não
+precisa de privilégio nenhum e sempre funciona.
 
-O Windows não expõe temperatura de CPU para programas comuns. O único jeito de ler é por um
-driver em modo kernel, que é o que o
-[LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
-fornece. Isso tem três consequências:
+**Primeira coisa a tentar: rodar o exe como administrador.** As duas formas de ler
+temperatura precisam disso. O VitalsCPU nunca pede elevação sozinho e nunca mostra prompt;
+quando não tem leitura ele mostra `—` e escreve uma linha dizendo o porquê em
+`%LOCALAPPDATA%\VitalsCPU\vitalscpu.log`.
 
-- precisa rodar **como administrador**;
-- o Windows 11 com **Integridade de Memória (HVCI)** ligada pode se recusar a carregar o
-  driver;
-- alguns sistemas de **anti-cheat de jogos** tratam esse driver como suspeito.
+Duas fontes são tentadas, nesta ordem:
 
-O VitalsCPU nunca pede elevação e nunca mostra prompt. Quando o sensor não está disponível
-ele mostra `—` e escreve uma linha explicando o porquê em
-`%LOCALAPPDATA%\VitalsCPU\vitalscpu.log`. CPU, memória e as listas de processos não
-precisam de privilégio nenhum e sempre funcionam.
+1. **O driver kernel do
+   [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)** — a
+   leitura melhor, porque é o sensor de package no próprio die da CPU. É também a que mais
+   frequentemente não carrega: precisa de administrador, alguns **anti-cheats de jogos** o
+   tratam como suspeito, e no **Windows 11 com Integridade de Memória (HVCI) ligada ele é
+   recusado de cara** — o driver está na blocklist de drivers vulneráveis da Microsoft.
+2. **A zona térmica ACPI**, por WMI — nenhum driver envolvido, então o HVCI é irrelevante
+   para ela. Precisa de administrador como qualquer consulta a `root\WMI`. A maioria dos
+   notebooks publica uma zona; muitos desktops não publicam nenhuma. Ela mede onde a placa
+   colocou um termistor, não o die, então espere um ou dois graus de diferença em relação a
+   uma ferramenta dedicada.
 
-Se você quer temperatura, rode o exe como administrador.
+Na prática:
+
+| Sua situação | O que fazer |
+|---|---|
+| Rodando sem elevação | Rode como administrador. Muitas vezes é a correção inteira. |
+| Elevado, Integridade de Memória **ligada**, notebook | A zona ACPI normalmente resolve — não há mais nada a fazer. |
+| Elevado, Integridade de Memória **ligada**, sem leitura | Sua máquina não tem zona térmica legível. Desligar a Integridade de Memória (Segurança do Windows → Segurança do dispositivo → Isolamento de núcleo, e reiniciar) deixa o driver carregar. Isso é uma redução real na segurança da máquina — decisão sua, não uma recomendação. |
+
+Para ver o que a sua máquina tem, num PowerShell elevado:
+
+```powershell
+Get-CimInstance -Namespace root/WMI -ClassName MSAcpi_ThermalZoneTemperature |
+  ForEach-Object { "{0} => {1:N1} C" -f $_.InstanceName, ($_.CurrentTemperature/10 - 273.15) }
+```
+
+Um número significa que a fonte 2 funciona para você. `Not supported` significa que não.
+
+### Iniciar elevado toda vez
+
+O `startWithWindows` escreve em `HKCU\…\Run`, que não consegue elevar — isso é regra do
+Windows, não escolha daqui. Para o widget iniciar elevado no logon sem um prompt de UAC toda
+vez, use uma tarefa agendada:
+
+```powershell
+schtasks /create /tn VitalsCPU /sc onlogon /rl highest /tr "C:\caminho\para\VitalsCPU.exe" /f
+```
 
 ## Histórico e o resumo diário
 
@@ -239,11 +270,11 @@ São medições de uma máquina, não promessas sobre a sua.
 Não existe projeto de teste. O harness de asserções é compilado dentro do executável:
 
 ```powershell
-./scripts/selfcheck.ps1           # ~150 checagens, sai com código ≠ 0 em falha
+./scripts/selfcheck.ps1           # ~160 checagens, sai com código ≠ 0 em falha
 ```
 
 Ele cobre a aritmética de delta de CPU, a atribuição por processo e o agrupamento, a
-suavização EMA, a seleção de sensor, o rollup e a retenção de log, a agregação do resumo
+suavização EMA, a seleção das duas fontes de temperatura, o rollup e a retenção de log, a agregação do resumo
 incluindo o teto de 4 KB, o clamping do config, o posicionamento da janela e a área de
 clique da engrenagem — além dos casos chatos: um config corrompido, um processo que morre
 entre duas amostras, um PID reciclado, um driver de sensor recusado, uma linha JSONL

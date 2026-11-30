@@ -89,6 +89,7 @@ internal static class SelfCheck
         ProcessSamplerLiveTests,
         LogOnceTests,
         SensorPickTests,
+        AcpiPickTests,
         TemperatureSensorTests,
         RollupTests,
         SampleLogTests,
@@ -302,15 +303,50 @@ internal static class SelfCheck
             "matching ignores case");
     }
 
+    private static void AcpiPickTests()
+    {
+        // 3682 tenths of a Kelvin is 368.2 K, which is 95.05 °C — the reading an i7-10750H
+        // under load actually produced on the machine this fallback was written for.
+        Check.Near(95.05, AcpiPick.Choose(new uint[] { 3682 })!.Value, 1e-9,
+            "tenths of a Kelvin become Celsius");
+
+        Check.Near(95.05, AcpiPick.Choose(new uint[] { 2982, 3682, 3182 })!.Value, 1e-9,
+            "the hottest zone wins");
+
+        Check.That(AcpiPick.Choose(new uint[] { 2732 }) is null,
+            "a zone pinned at 0 C is a zone that is not wired to anything");
+        Check.That(AcpiPick.Choose(new uint[] { 0 }) is null, "zero is not a temperature");
+        Check.That(AcpiPick.Choose(new uint[] { 9000 }) is null, "627 C is not a temperature");
+        Check.That(AcpiPick.Choose(Array.Empty<uint>()) is null, "no zones, no reading");
+
+        Check.Near(25.05, AcpiPick.Choose(new uint[] { 0, 2982, 9000 })!.Value, 1e-9,
+            "one good zone among dead ones still reads");
+    }
+
     private static void TemperatureSensorTests()
     {
         // Review Focus 3 — construction must never throw, whatever the driver does
         using var sensor = new TemperatureSensor();
         var reading = sensor.Read();
 
-        Console.WriteLine(sensor.Available
-            ? "  (temperature sensor available — elevated branch)"
-            : $"  (temperature sensor unavailable: {sensor.UnavailableReason})");
+        if (sensor.Available)
+        {
+            // Printed rather than asserted: the read runs on the UI thread every two seconds,
+            // and the ACPI path goes through WMI, which is an order of magnitude dearer than
+            // the two syscalls a sample costs. A number here is what tells anyone whether
+            // that cadence is still honest on their machine.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (var i = 0; i < 5; i++)
+            {
+                sensor.Read();
+            }
+
+            Console.WriteLine($"  (temperature {reading:N1} C, {clock.Elapsed.TotalMilliseconds / 5:N1} ms per read)");
+        }
+        else
+        {
+            Console.WriteLine($"  (temperature sensor unavailable: {sensor.UnavailableReason})");
+        }
 
         if (sensor.Available)
         {

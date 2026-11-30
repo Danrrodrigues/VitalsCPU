@@ -61,23 +61,56 @@ dotnet publish src/VitalsCPU -c Release -r win-x64 --self-contained -o publish
 
 Requires the .NET 10 SDK. Windows 10 1809+ or Windows 11, x64.
 
-## Why temperature often shows `—`
+## Why temperature often shows `—`, and how to fix it
 
-**This is a Windows limitation, not a bug in this app.**
+**This is a Windows limitation, not a bug in this app.** Windows does not expose CPU
+temperature to ordinary programs. Everything else here — CPU, memory, the process lists —
+needs no privileges at all and always works.
 
-Windows does not expose CPU temperature to ordinary programs. The only way to read it is
-through a kernel-mode driver, which is what [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
-provides. That has three consequences:
+**First thing to try: run the exe as administrator.** Both ways of reading a temperature
+need it. VitalsCPU will never ask for elevation itself and never prompts; when it has no
+reading it shows `—` and writes one line saying why to
+`%LOCALAPPDATA%\VitalsCPU\vitalscpu.log`.
 
-- it needs to run **as administrator**;
-- Windows 11 with **Memory Integrity (HVCI)** enabled may refuse to load the driver at all;
-- some **game anti-cheat** systems treat that driver as suspicious.
+Two sources are tried, in this order:
 
-VitalsCPU will never ask for elevation and never prompts. When the sensor is unavailable it
-shows `—` and writes one line explaining why to `%LOCALAPPDATA%\VitalsCPU\vitalscpu.log`.
-CPU, memory and the process lists need no privileges at all and always work.
+1. **[LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)'s
+   kernel driver** — the better reading, because it is the package sensor on the CPU die
+   itself. It is also the one that most often cannot load: it needs administrator, some
+   **game anti-cheat** systems treat it as suspicious, and on **Windows 11 with Memory
+   Integrity (HVCI) enabled it is refused outright** — the driver is on Microsoft's
+   vulnerable-driver blocklist.
+2. **The ACPI thermal zone**, over WMI — no driver at all, so HVCI is irrelevant to it. Needs
+   administrator like any `root\WMI` query. Most laptops publish a zone; many desktops
+   publish none. It measures where the board put a thermistor rather than the die, so expect
+   it to read a degree or two off what a dedicated tool reports.
 
-If you want temperature, run the exe as administrator.
+So in practice:
+
+| Your situation | What to do |
+|---|---|
+| Running unelevated | Run as administrator. Often that is the whole fix. |
+| Elevated, Memory Integrity **on**, laptop | The ACPI zone usually covers it — nothing else to do. |
+| Elevated, Memory Integrity **on**, no reading | Your machine has no readable thermal zone. Turning Memory Integrity off (Windows Security → Device security → Core isolation, then reboot) lets the driver load. That is a real reduction in your machine's security — your call, not a recommendation. |
+
+Check what your machine actually has, from an elevated PowerShell:
+
+```powershell
+Get-CimInstance -Namespace root/WMI -ClassName MSAcpi_ThermalZoneTemperature |
+  ForEach-Object { "{0} => {1:N1} C" -f $_.InstanceName, ($_.CurrentTemperature/10 - 273.15) }
+```
+
+A number means source 2 will work for you. `Not supported` means it will not.
+
+### Starting elevated every time
+
+`startWithWindows` writes to `HKCU\…\Run`, which cannot elevate — that is a Windows rule, not
+a choice made here. For a widget that starts elevated at logon without a UAC prompt each
+time, use a scheduled task instead:
+
+```powershell
+schtasks /create /tn VitalsCPU /sc onlogon /rl highest /tr "C:\path\to\VitalsCPU.exe" /f
+```
 
 ## History and the daily digest
 
@@ -229,11 +262,11 @@ These are measurements from one machine, not promises about yours.
 There is no test project. The assertion harness is compiled into the executable:
 
 ```powershell
-./scripts/selfcheck.ps1           # ~150 checks, exits non-zero on failure
+./scripts/selfcheck.ps1           # ~160 checks, exits non-zero on failure
 ```
 
 It covers the CPU delta arithmetic, per-process attribution and grouping, EMA smoothing,
-sensor selection, the log rollup and retention, the digest aggregation including its 4 KB
+the pick rule for both temperature sources, the log rollup and retention, the digest aggregation including its 4 KB
 ceiling, config clamping, window placement and the gear's hit area — plus the awkward cases:
 a corrupt config, a process that exits between two samples, a recycled PID, a refused sensor
 driver, a JSONL line torn in half by a power loss, and a monitor that was unplugged.

@@ -1,3 +1,4 @@
+using System.Management;
 using System.Security.Principal;
 using LibreHardwareMonitor.Hardware;
 
@@ -48,11 +49,102 @@ public static class SensorPick
         name.Contains(fragment, StringComparison.OrdinalIgnoreCase);
 }
 
+public static class AcpiPick
+{
+    /// <summary>
+    /// The one temperature to show, in Celsius, out of however many thermal zones a machine
+    /// publishes — or null if none of them is saying anything useful. ACPI reports tenths of
+    /// a Kelvin, and a zone that is not wired to anything reports a constant: 0, or 2732 —
+    /// which is 0 °C and the reason the floor here is 5 °C rather than 0. A running computer
+    /// is not at four degrees in any room anyone works in, so nothing real is lost to that
+    /// floor and the commonest dead-zone constant is rejected by it. The hottest plausible
+    /// zone wins, for the same reason the hottest core does in <see cref="SensorPick"/> — on
+    /// a laptop the CPU is normally the hottest thing in the chassis.
+    /// </summary>
+    public static double? Choose(IReadOnlyList<uint> tenthsOfKelvin)
+    {
+        double? hottest = null;
+
+        foreach (var raw in tenthsOfKelvin)
+        {
+            var celsius = raw / 10.0 - 273.15;
+
+            if (celsius is >= 5 and < 150 && (hottest is null || celsius > hottest))
+            {
+                hottest = celsius;
+            }
+        }
+
+        return hottest;
+    }
+}
+
+/// <summary>
+/// CPU temperature out of the ACPI thermal zone, read over WMI. No kernel driver is involved,
+/// which is the entire point of it: Windows 11 with Memory Integrity on refuses to load
+/// LibreHardwareMonitor's driver, and this still works on the machines that have a zone.
+/// Plenty do not — many desktops expose none — and the query needs administrator like every
+/// other <c>root\WMI</c> query. Both of those end as a null reading rather than an exception.
+/// </summary>
+internal sealed class AcpiThermalZone : IDisposable
+{
+    private readonly ManagementObjectSearcher _searcher = new(
+        new ManagementScope(@"\\.\root\WMI"),
+        new ObjectQuery("SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature"));
+
+    /// <summary>The zone, or null if this machine has none readable from this process.</summary>
+    public static AcpiThermalZone? TryOpen()
+    {
+        var zone = new AcpiThermalZone();
+
+        if (zone.Read() is not null)
+        {
+            return zone;
+        }
+
+        zone.Dispose();
+        return null;
+    }
+
+    public double? Read()
+    {
+        try
+        {
+            using var results = _searcher.Get();
+            var raw = new List<uint>();
+
+            foreach (var zone in results)
+            {
+                using (zone)
+                {
+                    if (zone["CurrentTemperature"] is uint value)
+                    {
+                        raw.Add(value);
+                    }
+                }
+            }
+
+            return AcpiPick.Choose(raw);
+        }
+        catch (Exception ex)
+        {
+            // Access denied unelevated, "not supported" where the BIOS wired no zone, and a
+            // WMI service that is having a bad day all arrive here. None of them is worth
+            // more than a null.
+            Log.Once("acpi-thermal", $"ACPI thermal zone unreadable: {ex.Message}");
+            return null;
+        }
+    }
+
+    public void Dispose() => _searcher.Dispose();
+}
+
 /// <summary>
 /// CPU temperature, which on Windows means a kernel-mode driver and therefore means this
-/// class may simply not work. Every failure path ends in <see cref="Read"/> returning null
-/// with a human-readable <see cref="UnavailableReason"/>: the spec forbids elevating,
-/// prompting, or letting a refused driver take the overlay down with it.
+/// class may simply not work. Two sources are tried — LibreHardwareMonitor's driver, then the
+/// ACPI thermal zone — and every failure path ends in <see cref="Read"/> returning null with a
+/// human-readable <see cref="UnavailableReason"/>: the spec forbids elevating, prompting, or
+/// letting a refused driver take the overlay down with it.
 /// </summary>
 public sealed class TemperatureSensor : IDisposable
 {
@@ -61,9 +153,12 @@ public sealed class TemperatureSensor : IDisposable
     private readonly Computer? _computer;
     private readonly IHardware? _cpu;
     private readonly ISensor? _sensor;
+    private readonly AcpiThermalZone? _acpi;
 
     public TemperatureSensor()
     {
+        string? driverProblem = null;
+
         try
         {
             _computer = new Computer { IsCpuEnabled = true };
@@ -96,22 +191,30 @@ public sealed class TemperatureSensor : IDisposable
                 }
             }
 
-            if (_sensor is null)
-            {
-                UnavailableReason = IsElevated
-                    ? "this hardware exposes no CPU temperature sensor"
-                    : "needs administrator — the sensor driver cannot load unelevated";
-            }
         }
         catch (Exception ex)
         {
-            UnavailableReason = IsElevated
-                ? $"the sensor driver would not load ({ex.GetType().Name}) — Memory Integrity (HVCI) refuses it on some machines"
-                : "needs administrator — the sensor driver cannot load unelevated";
+            driverProblem = $"the sensor driver would not load ({ex.GetType().Name})";
         }
 
-        if (UnavailableReason is not null)
+        // The driver is the better reading when it works — a package sensor sits on the CPU
+        // die, where a thermal zone is wherever the board happened to put a thermistor — so
+        // the zone is consulted only when the driver gave nothing. On Windows 11 with Memory
+        // Integrity on, that is most machines: the driver is on Microsoft's blocklist and
+        // never loads, elevated or not.
+        if (_sensor is null)
         {
+            _acpi = AcpiThermalZone.TryOpen();
+        }
+
+        if (_sensor is null && _acpi is null)
+        {
+            driverProblem ??= "the sensor driver published no temperature — Memory Integrity (HVCI) blocks it on Windows 11";
+
+            UnavailableReason = IsElevated
+                ? $"{driverProblem}, and this machine exposes no readable ACPI thermal zone"
+                : "needs administrator — neither the sensor driver nor the ACPI thermal zone reads unelevated";
+
             Log.Once(LogKey, $"temperature unavailable: {UnavailableReason}");
         }
     }
@@ -119,27 +222,30 @@ public sealed class TemperatureSensor : IDisposable
     /// <summary>Only used to word <see cref="UnavailableReason"/>. Never to request elevation.</summary>
     public static bool IsElevated { get; } = DetectElevation();
 
-    public bool Available => _sensor is not null;
+    public bool Available => _sensor is not null || _acpi is not null;
 
     public string? UnavailableReason { get; }
 
     public double? Read()
     {
-        if (_cpu is null || _sensor is null)
+        if (_cpu is not null && _sensor is not null)
         {
-            return null;
+            try
+            {
+                _cpu.Update();
+
+                if (_sensor.Value is > 0)
+                {
+                    return _sensor.Value;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Once("temperature-read", $"temperature read failed: {ex.Message}");
+            }
         }
 
-        try
-        {
-            _cpu.Update();
-            return _sensor.Value is > 0 ? _sensor.Value : null;
-        }
-        catch (Exception ex)
-        {
-            Log.Once("temperature-read", $"temperature read failed: {ex.Message}");
-            return null;
-        }
+        return _acpi?.Read();
     }
 
     public void Dispose()
@@ -147,6 +253,7 @@ public sealed class TemperatureSensor : IDisposable
         try
         {
             _computer?.Close();
+            _acpi?.Dispose();
         }
         catch
         {
