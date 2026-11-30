@@ -101,13 +101,20 @@ Two sources are tried, in this order:
    publish none. It measures where the board put a thermistor rather than the die, so expect
    it to read a degree or two off what a dedicated tool reports.
 
+   **A zone is only believed once it has been seen to change.** Publishing a zone and
+   measuring something are different things: a VM answers a flat 0 °C, and a laptop this was
+   tested on answered a flat 95.1 °C through 176 consecutive windows while its CPU wandered
+   between 7% and 30% — a trip point, not a temperature. Nothing in a single reading tells
+   you which one you have. So this source shows `—` until its number first moves, and stays
+   at `—` forever on a machine whose zone is decorative.
+
 So in practice:
 
 | Your situation | What to do |
 |---|---|
 | Running unelevated | Run as administrator. Often that is the whole fix. |
-| Elevated, Memory Integrity **on**, laptop | The ACPI zone usually covers it — nothing else to do. |
-| Elevated, Memory Integrity **on**, no reading | Your machine has no readable thermal zone. Turning Memory Integrity off (Windows Security → Device security → Core isolation, then reboot) lets the driver load. That is a real reduction in your machine's security — your call, not a recommendation. |
+| Elevated, Memory Integrity **on**, laptop | The ACPI zone may cover it. Give it a minute — the first reading is withheld until the number moves. |
+| Elevated, still `—` after a few minutes | Your machine has no thermal zone, or has one that reports a constant. Turning Memory Integrity off (Windows Security → Device security → Core isolation, then reboot) lets the driver load. That is a real reduction in your machine's security — your call, not a recommendation. |
 
 Check what your machine actually has, from an elevated PowerShell:
 
@@ -282,7 +289,7 @@ These are measurements from one machine, not promises about yours.
 There is no test project. The assertion harness is compiled into the executable:
 
 ```powershell
-./scripts/selfcheck.ps1           # ~170 checks, exits non-zero on failure
+./scripts/selfcheck.ps1           # ~195 checks, exits non-zero on failure
 ```
 
 It covers the CPU delta arithmetic, per-process attribution and grouping, EMA smoothing,

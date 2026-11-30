@@ -92,6 +92,7 @@ internal static class SelfCheck
         StartMenuShortcutTests,
         SensorPickTests,
         AcpiPickTests,
+        SteadyReadingTests,
         TemperatureSensorTests,
         RollupTests,
         SampleLogTests,
@@ -387,6 +388,35 @@ internal static class SelfCheck
             "one good zone among dead ones still reads");
     }
 
+    private static void SteadyReadingTests()
+    {
+        // The case this exists for: the laptop that reported 95.1 forever. Plausible on its
+        // face, constant in fact, and the overlay would have pulsed amber at it all day.
+        var stuck = new SteadyReadingFilter();
+        for (var i = 0; i < 20; i++)
+        {
+            Check.That(stuck.Accept(95.1) is null, "a zone that only ever says one thing says nothing");
+        }
+
+        var live = new SteadyReadingFilter();
+        Check.That(live.Accept(61.0) is null, "the first reading has nothing to be compared against");
+        Check.That(live.Accept(61.0) is null, "nor does a repeat of it");
+
+        var moved = live.Accept(62.0);
+        Check.That(moved is not null, "a reading that moves is a reading");
+        Check.Near(62.0, moved!.Value, 1e-9, "and it is reported as it came");
+
+        // Proven once, trusted after. A real sensor holding steady for a while must not fall
+        // back to silence just because two consecutive samples matched.
+        Check.Near(62.0, live.Accept(62.0)!.Value, 1e-9, "a proven zone keeps reporting");
+        Check.Near(61.0, live.Accept(61.0)!.Value, 1e-9, "including when it returns to where it began");
+
+        // Direction does not matter, only change.
+        var cooling = new SteadyReadingFilter();
+        cooling.Accept(70.0);
+        Check.Near(69.0, cooling.Accept(69.0)!.Value, 1e-9, "falling counts as moving");
+    }
+
     private static void TemperatureSensorTests()
     {
         // Review Focus 3 — construction must never throw, whatever the driver does
@@ -414,7 +444,11 @@ internal static class SelfCheck
 
         if (sensor.Available)
         {
-            Check.That(reading is > 0 and < 150, $"a plausible temperature, got {reading}");
+            // Null is allowed here, and only here: an available ACPI zone withholds its first
+            // reading until it has a second one to compare against. Never a wrong number
+            // though — if something comes back, it is a temperature.
+            Check.That(reading is null or (> 0 and < 150),
+                $"a plausible temperature or none at all, got {reading}");
             Check.That(sensor.UnavailableReason is null, "an available sensor has no reason text");
         }
         else

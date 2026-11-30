@@ -80,6 +80,50 @@ public static class AcpiPick
 }
 
 /// <summary>
+/// Trusts a thermal-zone reading only once it has been seen to change.
+///
+/// A zone that is not wired to a sensor still answers, with a constant: 0 °C in a virtual
+/// machine, or — observed on an i7-10750H laptop — a flat 95.1 °C across 176 consecutive
+/// fifteen-second windows while the CPU wandered between 7% and 30%. That is the zone
+/// reporting a trip point rather than a temperature, and nothing about a single reading
+/// tells you which one you are holding. Movement does.
+///
+/// The cost is honest: on a machine whose zone does work, the reading is withheld until it
+/// first moves. Late beats wrong, for a number whose whole job is to be believed.
+/// </summary>
+public sealed class SteadyReadingFilter
+{
+    private double? _first;
+    private bool _proven;
+
+    /// <summary>The reading, or null while the zone has still said only one thing.</summary>
+    public double? Accept(double value)
+    {
+        if (_proven)
+        {
+            return value;
+        }
+
+        if (_first is null)
+        {
+            _first = value;
+            return null;
+        }
+
+        // ponytail: plain inequality, no tolerance band. A sensor that resolves to whole
+        // degrees still crosses one eventually; a constant never moves at all. If some
+        // machine turns out to dither by ±0.1 around a dead value, this wants a band.
+        if (Math.Abs(value - _first.Value) < 0.001)
+        {
+            return null;
+        }
+
+        _proven = true;
+        return value;
+    }
+}
+
+/// <summary>
 /// CPU temperature out of the ACPI thermal zone, read over WMI. No kernel driver is involved,
 /// which is the entire point of it: Windows 11 with Memory Integrity on refuses to load
 /// LibreHardwareMonitor's driver, and this still works on the machines that have a zone.
@@ -92,12 +136,17 @@ internal sealed class AcpiThermalZone : IDisposable
         new ManagementScope(@"\\.\root\WMI"),
         new ObjectQuery("SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature"));
 
+    private readonly SteadyReadingFilter _filter = new();
+
     /// <summary>The zone, or null if this machine has none readable from this process.</summary>
     public static AcpiThermalZone? TryOpen()
     {
         var zone = new AcpiThermalZone();
 
-        if (zone.Read() is not null)
+        // Opens on a plausible value, not on a trusted one — <see cref="SteadyReadingFilter"/>
+        // cannot say whether a zone is alive until it has two readings to compare, and the
+        // second one is two seconds away.
+        if (zone.Query() is not null)
         {
             return zone;
         }
@@ -106,7 +155,9 @@ internal sealed class AcpiThermalZone : IDisposable
         return null;
     }
 
-    public double? Read()
+    public double? Read() => Query() is { } value ? _filter.Accept(value) : null;
+
+    private double? Query()
     {
         try
         {

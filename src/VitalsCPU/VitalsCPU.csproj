@@ -15,7 +15,7 @@
     <RootNamespace>VitalsCPU</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>VitalsCPU.ico</ApplicationIcon>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <!-- WFO0003 tells WinForms apps to drop the manifest DPI settings and call
          Application.SetHighDpiMode instead. WPF does not honour that API — PerMonitorV2 has
          to come from the manifest — so the manifest stays and the WinForms advice is muted. -->

@@ -106,13 +106,20 @@ Duas fontes são tentadas, nesta ordem:
    colocou um termistor, não o die, então espere um ou dois graus de diferença em relação a
    uma ferramenta dedicada.
 
+   **Uma zona só é acreditada depois de ser vista mudando.** Publicar uma zona e medir
+   alguma coisa são coisas diferentes: uma VM responde 0 °C fixo, e um notebook em que isto
+   foi testado respondeu 95,1 °C fixo por 176 janelas seguidas enquanto a CPU oscilava entre
+   7% e 30% — um trip point, não uma temperatura. Nada numa leitura isolada diz qual das
+   duas você tem. Então essa fonte mostra `—` até o número se mexer pela primeira vez, e
+   continua em `—` para sempre numa máquina cuja zona é decorativa.
+
 Na prática:
 
 | Sua situação | O que fazer |
 |---|---|
 | Rodando sem elevação | Rode como administrador. Muitas vezes é a correção inteira. |
-| Elevado, Integridade de Memória **ligada**, notebook | A zona ACPI normalmente resolve — não há mais nada a fazer. |
-| Elevado, Integridade de Memória **ligada**, sem leitura | Sua máquina não tem zona térmica legível. Desligar a Integridade de Memória (Segurança do Windows → Segurança do dispositivo → Isolamento de núcleo, e reiniciar) deixa o driver carregar. Isso é uma redução real na segurança da máquina — decisão sua, não uma recomendação. |
+| Elevado, Integridade de Memória **ligada**, notebook | A zona ACPI pode resolver. Dê um minuto — a primeira leitura é retida até o número se mexer. |
+| Elevado, ainda `—` depois de alguns minutos | Sua máquina não tem zona térmica, ou tem uma que devolve constante. Desligar a Integridade de Memória (Segurança do Windows → Segurança do dispositivo → Isolamento de núcleo, e reiniciar) deixa o driver carregar. Isso é uma redução real na segurança da máquina — decisão sua, não uma recomendação. |
 
 Para ver o que a sua máquina tem, num PowerShell elevado:
 
@@ -291,7 +298,7 @@ São medições de uma máquina, não promessas sobre a sua.
 Não existe projeto de teste. O harness de asserções é compilado dentro do executável:
 
 ```powershell
-./scripts/selfcheck.ps1           # ~170 checagens, sai com código ≠ 0 em falha
+./scripts/selfcheck.ps1           # ~195 checagens, sai com código ≠ 0 em falha
 ```
 
 Ele cobre a aritmética de delta de CPU, a atribuição por processo e o agrupamento, a
