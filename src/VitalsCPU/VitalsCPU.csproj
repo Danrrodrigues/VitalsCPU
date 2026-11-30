@@ -14,6 +14,7 @@
     <AssemblyName>VitalsCPU</AssemblyName>
     <RootNamespace>VitalsCPU</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>VitalsCPU.ico</ApplicationIcon>
     <Version>0.1.0</Version>
     <!-- WFO0003 tells WinForms apps to drop the manifest DPI settings and call
          Application.SetHighDpiMode instead. WPF does not honour that API — PerMonitorV2 has
@@ -56,6 +57,14 @@
          cleanly everywhere. -->
     <Using Remove="System.Drawing" />
     <Using Include="System.Drawing.Rectangle" Alias="Rectangle" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ApplicationIcon puts this in the exe's Win32 resources, which covers Explorer, the
+         taskbar, Alt+Tab and every WPF window. The tray needs the bytes at a specific pixel
+         size instead, so the same file goes in a second time as a managed resource. 76 KB
+         twice is cheaper than a second icon that can drift from the first. -->
+    <EmbeddedResource Include="VitalsCPU.ico" />
   </ItemGroup>
 
   <ItemGroup>

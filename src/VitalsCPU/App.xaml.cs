@@ -88,6 +88,12 @@ public partial class App : Application
 
         base.OnStartup(e);
 
+        // Asked before Load, because Load writes the defaults file the first time and would
+        // erase the only evidence that this is a first run. No extra config field for it:
+        // the absence of the file is the fact, and a user who wipes their settings folder is
+        // starting over in every other sense too.
+        var firstRun = !File.Exists(ConfigStore.Path);
+
         _config = ConfigStore.Load();
         _log = new SampleLog(LogDirectory, _config);
         SampleLog.PurgeOlderThan(LogDirectory, _config.Logging.RetentionDays, DateTimeOffset.Now);
@@ -152,6 +158,18 @@ public partial class App : Application
             TrimWorkingSet();
         };
         settle.Start();
+
+        // Deferred to idle rather than shown inline, so startup finishes and the overlay is
+        // already on screen with live numbers behind the dialog. "VitalsCPU is running" reads
+        // better when it demonstrably is.
+        if (firstRun)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+            {
+                _config = WelcomeWindow.AskAndApply(_config, Environment.ProcessPath ?? string.Empty);
+                ConfigStore.Save(_config);
+            });
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)

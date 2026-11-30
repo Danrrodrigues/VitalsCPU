@@ -207,7 +207,8 @@
             <ComboBox x:Name="RetentionBox" Width="96" />
         </StackPanel>
 
-        <CheckBox x:Name="StartWithWindows" Content="Start with Windows" Margin="0,0,0,4" />
+        <CheckBox x:Name="StartWithWindows" Content="Start with Windows" Margin="0,0,0,8" />
+        <CheckBox x:Name="ShowInStartMenu" Content="Show in the Start menu" Margin="0,0,0,4" />
 
         <Border Style="{StaticResource Divider}" />
 

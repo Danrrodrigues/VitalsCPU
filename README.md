@@ -1,3 +1,5 @@
+<img src="docs/icon/source.png" width="76" align="right" alt="" />
+
 # VitalsCPU
 
 **English** · [Português (BR)](README.pt-BR.md)
@@ -47,8 +49,22 @@ build framework-dependent instead:
 dotnet publish src/VitalsCPU -c Release -r win-x64 --no-self-contained -o publish
 ```
 
+### The one dialog
+
+On the run where there is no settings file yet — a first launch, or a fresh unzip — it asks
+two questions and never asks again:
+
+![The first-run dialog](docs/images/welcome.png)
+
+Both boxes start unchecked, because a pre-ticked box in a dialog that exists to ask is not
+asking. Both are in Settings and in the tray afterwards either way. Nothing else about this
+app is a prompt: no installer, no update nag, no elevation request.
+
 To uninstall: click the **×** on the widget (or Exit from the tray) and delete the folder.
-Settings and history live in `%LOCALAPPDATA%\VitalsCPU\` and can go with it.
+Settings and history live in `%LOCALAPPDATA%\VitalsCPU\` and can go with it. "Start with
+Windows" leaves one value under `HKCU\…\Run` and the Start-menu entry leaves one `.lnk` in
+`%APPDATA%\Microsoft\Windows\Start Menu\Programs` — untick both before deleting the folder,
+or delete them by hand.
 
 ### Build from source
 
@@ -212,6 +228,10 @@ rule you picked.
 | `logging` | on, 15 s, 30 days | recording, window length, retention |
 | `startWithWindows` | `false` | writes one value under HKCU\…\Run |
 
+The Start-menu entry is deliberately **not** in this table: it is a `.lnk` on disk, so the
+file's presence is the setting. It lives in Settings and in the tray, and config.json never
+hears about it.
+
 A broken or hand-mangled config falls back to defaults instead of failing to start, and
 out-of-range values are clamped rather than rejected.
 
@@ -262,7 +282,7 @@ These are measurements from one machine, not promises about yours.
 There is no test project. The assertion harness is compiled into the executable:
 
 ```powershell
-./scripts/selfcheck.ps1           # ~160 checks, exits non-zero on failure
+./scripts/selfcheck.ps1           # ~170 checks, exits non-zero on failure
 ```
 
 It covers the CPU delta arithmetic, per-process attribution and grouping, EMA smoothing,
@@ -286,5 +306,10 @@ MIT — see [LICENSE](LICENSE).
 Temperature readings come from
 [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor),
 which is licensed under the **MPL-2.0** and used here as an unmodified dependency.
+
+The icon was generated with OpenAI's image model from the prompt kept in
+[`docs/icon/prompt.txt`](docs/icon/prompt.txt), then turned into a multi-size `.ico` by
+[`scripts/make-icon.py`](scripts/make-icon.py) — which is also the only step that makes its
+corners transparent.
 
 

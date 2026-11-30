@@ -117,6 +117,7 @@ public partial class SettingsWindow : Window
 
         StartWithWindows.IsChecked =
             StartupRegistration.IsEnabled(Environment.ProcessPath ?? string.Empty);
+        ShowInStartMenu.IsChecked = StartMenuShortcut.IsPresent();
 
         ShowValues();
         _loading = false;
@@ -184,6 +185,17 @@ public partial class SettingsWindow : Window
             var exe = Environment.ProcessPath ?? string.Empty;
             StartupRegistration.Set(StartWithWindows.IsChecked == true, exe);
             Apply(c => c with { StartWithWindows = StartWithWindows.IsChecked == true });
+        };
+
+        // Same story, one directory over: the shortcut is a file on disk, not a setting, so
+        // the .lnk itself is the state and config.json never hears about it.
+        ShowInStartMenu.Click += (_, _) =>
+        {
+            if (!_loading)
+            {
+                StartMenuShortcut.Set(
+                    ShowInStartMenu.IsChecked == true, Environment.ProcessPath ?? string.Empty);
+            }
         };
     }
 

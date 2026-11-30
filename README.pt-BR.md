@@ -1,3 +1,5 @@
+<img src="docs/icon/source.png" width="76" align="right" alt="" />
+
 # VitalsCPU
 
 **Português (BR)** · [English](README.md)
@@ -50,8 +52,23 @@ framework-dependent:
 dotnet publish src/VitalsCPU -c Release -r win-x64 --no-self-contained -o publish
 ```
 
+### O único diálogo
+
+Na execução em que ainda não existe arquivo de configuração — primeiro uso, ou um unzip
+novo — ele faz duas perguntas e nunca mais pergunta:
+
+![O diálogo de primeira execução](docs/images/welcome.png)
+
+As duas caixas começam desmarcadas, porque caixa pré-marcada num diálogo que existe para
+perguntar não é perguntar. De um jeito ou de outro, as duas também estão em Settings e na
+bandeja depois. Nada mais neste app é prompt: sem instalador, sem aviso de atualização, sem
+pedido de elevação.
+
 Para desinstalar: clique no **×** do widget (ou Sair, na bandeja) e apague a pasta. As
-configurações e o histórico ficam em `%LOCALAPPDATA%\VitalsCPU\` e podem ir junto.
+configurações e o histórico ficam em `%LOCALAPPDATA%\VitalsCPU\` e podem ir junto. O "iniciar
+com o Windows" deixa um valor em `HKCU\…\Run` e a entrada do menu Iniciar deixa um `.lnk` em
+`%APPDATA%\Microsoft\Windows\Start Menu\Programs` — desmarque os dois antes de apagar a
+pasta, ou apague na mão.
 
 ### Compilar do código-fonte
 
@@ -218,6 +235,10 @@ segue a regra que você escolheu.
 | `logging` | ligado, 15 s, 30 dias | gravação, tamanho da janela, retenção |
 | `startWithWindows` | `false` | escreve um valor em HKCU\…\Run |
 
+O atalho do menu Iniciar **não** está nesta tabela de propósito: ele é um `.lnk` em disco,
+então a existência do arquivo é a configuração. Fica em Settings e na bandeja, e o
+config.json nunca fica sabendo dele.
+
 Um config quebrado ou editado errado na mão cai para os padrões em vez de impedir o app de
 abrir, e valores fora de faixa são limitados em vez de rejeitados.
 
@@ -270,7 +291,7 @@ São medições de uma máquina, não promessas sobre a sua.
 Não existe projeto de teste. O harness de asserções é compilado dentro do executável:
 
 ```powershell
-./scripts/selfcheck.ps1           # ~160 checagens, sai com código ≠ 0 em falha
+./scripts/selfcheck.ps1           # ~170 checagens, sai com código ≠ 0 em falha
 ```
 
 Ele cobre a aritmética de delta de CPU, a atribuição por processo e o agrupamento, a
@@ -296,3 +317,8 @@ MIT — veja [LICENSE](LICENSE).
 As leituras de temperatura vêm do
 [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor),
 licenciado sob a **MPL-2.0** e usado aqui como dependência não modificada.
+
+O ícone foi gerado com o modelo de imagem da OpenAI a partir do prompt guardado em
+[`docs/icon/prompt.txt`](docs/icon/prompt.txt), e depois virou um `.ico` multi-tamanho pelo
+[`scripts/make-icon.py`](scripts/make-icon.py) — que também é o único passo que deixa os
+cantos transparentes.

@@ -1,0 +1,20 @@
+The prompt that produced docs/icon/source.png, run against OpenAI's image model
+(ChatGPT, gpt-image) on 2026-11-30. Kept so the icon can be regenerated or restyled
+without guessing at what was asked for.
+
+The output has opaque white corners; scripts/make-icon.py is what replaces them with
+a rounded-rectangle alpha mask on the way into the .ico.
+
+---
+
+Gere uma imagem: icone de aplicativo, formato quadrado, estilo vetorial chapado, sem
+nenhum texto, letra ou numero. Fundo: um quadrado arredondado ocupando todo o quadro,
+cor solida #12171F (grafite azulado bem escuro), cantos levemente arredondados, sem
+borda e sem moldura. Frente: exatamente tres barras verticais apoiadas na mesma linha
+de base, igualmente espacadas, crescendo em altura da esquerda para a direita. Barras
+grossas, topo reto com cantos levemente arredondados. As duas barras da esquerda em
+branco-gelo #E6EAF0; a barra mais alta, a direita, em ambar #E8A33D. O grupo de barras
+fica centralizado e ocupa cerca de 55% do quadro, com margem generosa em volta. Estilo
+minimalista, geometrico, bordas nitidas, cores totalmente chapadas. Sem gradiente, sem
+sombra, sem brilho, sem 3D, sem textura, sem reflexo, sem perspectiva. Precisa
+continuar legivel quando reduzido a 16 pixels.

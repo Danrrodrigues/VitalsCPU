@@ -88,6 +88,8 @@ internal static class SelfCheck
         ProcessMathTests,
         ProcessSamplerLiveTests,
         LogOnceTests,
+        AppIconTests,
+        StartMenuShortcutTests,
         SensorPickTests,
         AcpiPickTests,
         TemperatureSensorTests,
@@ -301,6 +303,68 @@ internal static class SelfCheck
 
         Check.Equal(0, SensorPick.Choose(new[] { ("cpu package", 44.0), ("Core #1", 80.0) }),
             "matching ignores case");
+    }
+
+    private static void AppIconTests()
+    {
+        // The tray loads the icon by resource name. Drop the EmbeddedResource line from the
+        // csproj and nothing fails until a user launches it and gets a blank tray slot.
+        using var stream = typeof(Tray).Assembly.GetManifestResourceStream("VitalsCPU.VitalsCPU.ico");
+        Check.That(stream is not null, "the app icon is embedded where the tray looks for it");
+
+        using var small = new System.Drawing.Icon(stream!, new System.Drawing.Size(16, 16));
+        Check.Equal(16, small.Width, "with a real 16 px frame rather than a scaled 256");
+
+        // The directory is read by hand rather than through System.Drawing, which silently
+        // skips PNG-compressed frames — and the 256 one is PNG in every .ico on the system,
+        // because storing it as a bitmap would cost 256 KB on its own.
+        stream!.Position = 0;
+        var header = new byte[6];
+        stream.ReadExactly(header);
+
+        var count = BitConverter.ToUInt16(header, 4);
+        var widths = new List<int>();
+
+        for (var i = 0; i < count; i++)
+        {
+            var entry = new byte[16];
+            stream.ReadExactly(entry);
+            widths.Add(entry[0] == 0 ? 256 : entry[0]);  // a width byte of 0 means 256
+        }
+
+        Check.Equal(7, count, "one frame per size Windows asks for");
+        Check.That(widths.Contains(16) && widths.Contains(32), "the sizes the tray draws at");
+        Check.That(widths.Contains(256), "and the one Explorer's large view wants");
+    }
+
+    private static void StartMenuShortcutTests()
+    {
+        Check.That(StartMenuShortcut.Path.EndsWith(@"\VitalsCPU.lnk", StringComparison.OrdinalIgnoreCase),
+            "the shortcut is named after the app");
+        Check.That(StartMenuShortcut.Path.Contains("Start Menu", StringComparison.OrdinalIgnoreCase),
+            "and goes to the Start menu, not next to the exe");
+
+        // The COM write itself, against a temp path — running the suite must not plant a
+        // shortcut in the Start menu of whoever is running it.
+        var temp = Path.Combine(Path.GetTempPath(), $"VitalsCPU-selfcheck-{Environment.ProcessId}.lnk");
+        var target = Environment.ProcessPath ?? @"C:\Windows\System32\notepad.exe";
+
+        try
+        {
+            StartMenuShortcut.Set(true, target, temp);
+            Check.That(File.Exists(temp), "asking for a shortcut writes a .lnk");
+
+            StartMenuShortcut.Set(false, target, temp);
+            Check.That(!File.Exists(temp), "clearing it takes the file away again");
+
+            // Removing one that was never there is the normal case on most launches.
+            StartMenuShortcut.Set(false, target, temp);
+            Check.That(!File.Exists(temp), "and removing a missing one is not an error");
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
     }
 
     private static void AcpiPickTests()

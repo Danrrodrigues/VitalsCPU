@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Drawing = System.Drawing;
 
@@ -14,7 +13,6 @@ namespace VitalsCPU;
 internal sealed class Tray : IDisposable
 {
     private readonly NotifyIcon _icon;
-    private IntPtr _iconHandle;
 
     internal Tray()
     {
@@ -52,13 +50,8 @@ internal sealed class Tray : IDisposable
     public void Dispose()
     {
         _icon.Visible = false;
+        _icon.Icon?.Dispose();
         _icon.Dispose();
-
-        if (_iconHandle != IntPtr.Zero)
-        {
-            DestroyIcon(_iconHandle);
-            _iconHandle = IntPtr.Zero;
-        }
     }
 
     private void BuildMenu()
@@ -137,6 +130,9 @@ internal sealed class Tray : IDisposable
             SetConfig(config with { StartWithWindows = enable });
         }));
 
+        menu.Items.Add(Choice("Show in the Start menu", StartMenuShortcut.IsPresent(),
+            () => StartMenuShortcut.Set(!StartMenuShortcut.IsPresent(), exePath)));
+
         menu.Items.Add(Item("Exit", (_, _) => Quit()));
     }
 
@@ -162,32 +158,16 @@ internal sealed class Tray : IDisposable
     }
 
     /// <summary>
-    /// Drawn rather than shipped as an .ico: three bars with the tallest in the accent, which
-    /// is the widget's own visual language, and nothing binary to review in the repo.
+    /// The app icon at whatever size this machine's tray asks for. The .ico carries a real
+    /// frame at every size Windows wants, so asking for the small-icon size picks a drawn
+    /// frame rather than scaling the 256 down — which is the difference between crisp and
+    /// smeared on a 150% display.
     /// </summary>
-    private Drawing.Icon CreateIcon()
+    private static Drawing.Icon CreateIcon()
     {
-        using var bitmap = new Drawing.Bitmap(32, 32);
+        using var stream = typeof(Tray).Assembly
+            .GetManifestResourceStream("VitalsCPU.VitalsCPU.ico")!;
 
-        using (var graphics = Drawing.Graphics.FromImage(bitmap))
-        {
-            graphics.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            graphics.Clear(Drawing.Color.Transparent);
-
-            using var background = new Drawing.SolidBrush(Drawing.Color.FromArgb(235, 0x12, 0x17, 0x1F));
-            using var ink = new Drawing.SolidBrush(Drawing.Color.FromArgb(0xE6, 0xEA, 0xF0));
-            using var accent = new Drawing.SolidBrush(Drawing.Color.FromArgb(0xE8, 0xA3, 0x3D));
-
-            graphics.FillEllipse(background, 0, 0, 31, 31);
-            graphics.FillRectangle(ink, 8, 18, 4, 8);
-            graphics.FillRectangle(ink, 14, 13, 4, 13);
-            graphics.FillRectangle(accent, 20, 8, 4, 18);
-        }
-
-        _iconHandle = bitmap.GetHicon();
-        return Drawing.Icon.FromHandle(_iconHandle);
+        return new Drawing.Icon(stream, SystemInformation.SmallIconSize);
     }
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool DestroyIcon(IntPtr handle);
 }
