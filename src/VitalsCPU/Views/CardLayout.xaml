@@ -1,0 +1,131 @@
+<UserControl x:Class="VitalsCPU.Views.CardLayout"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:VitalsCPU.Views"
+             Width="196">
+    <Grid Margin="14,13,14,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.Resources>
+            <Style TargetType="views:Sparkline">
+                <Setter Property="Height" Value="13" />
+                <Setter Property="Margin" Value="0,3,0,0" />
+                <Setter Property="Stroke" Value="{StaticResource Ink}" />
+                <Setter Property="Opacity" Value="0.5" />
+            </Style>
+        </Grid.Resources>
+
+        <!-- CPU / MEM / TEMP. Hair spaces stand in for letter-spacing, which WPF has no
+             property for; at 8 px it is the difference between a label and noise.
+
+             Only THIS row clears the gear and the close button, because only this row is
+             level with them. The right margin is HitTest.ReservedWidth (48) minus the card's
+             own 14, and the rows below use the full width — reserving the gutter all the way
+             down left a tall empty column under the buttons. -->
+        <Grid Grid.Row="0" Margin="0,0,34,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Margin="0,0,7,0">
+                <TextBlock Style="{StaticResource MicroLabel}" Text="C&#8202;P&#8202;U" />
+                <StackPanel Orientation="Horizontal">
+                    <!-- The ScaleTransform is declared per element, not in the style: a
+                         transform set from a Style setter is one shared instance and all
+                         three numbers would pulse together. -->
+                    <TextBlock Style="{StaticResource BigNumberCpu}" Text="{Binding Cpu}"
+                               RenderTransformOrigin="0.5,0.5">
+                        <TextBlock.RenderTransform>
+                            <ScaleTransform />
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource Unit}" Text="%" />
+                </StackPanel>
+                <views:Sparkline Values="{Binding CpuHistory}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Margin="0,0,7,0">
+                <TextBlock Style="{StaticResource MicroLabel}" Text="M&#8202;E&#8202;M" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource BigNumberMemory}" Text="{Binding Memory}"
+                               RenderTransformOrigin="0.5,0.5">
+                        <TextBlock.RenderTransform>
+                            <ScaleTransform />
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource Unit}" Text="%" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource MicroLabel}" Margin="0,4,0,0"
+                           Text="{Binding MemoryDetail}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="2">
+                <TextBlock Style="{StaticResource MicroLabel}" Text="T&#8202;E&#8202;M&#8202;P" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource BigNumberTemperature}" Text="{Binding Temperature}"
+                               RenderTransformOrigin="0.5,0.5">
+                        <TextBlock.RenderTransform>
+                            <ScaleTransform />
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource Unit}" Text="°" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="1" Height="1" Margin="0,11,0,10"
+                Background="{StaticResource Hairline}" />
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.Resources>
+                <DataTemplate x:Key="CpuRow">
+                    <Grid Margin="0,0,0,1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Style="{StaticResource ListName}" Text="{Binding Name}" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource ListValue}" Margin="6,0,0,0"
+                                   Text="{Binding CpuPercent, StringFormat={}{0:0.0}}" />
+                    </Grid>
+                </DataTemplate>
+                <DataTemplate x:Key="MemoryRow">
+                    <Grid Margin="0,0,0,1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Style="{StaticResource ListName}" Text="{Binding Name}" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource ListValue}" Margin="6,0,0,0"
+                                   Text="{Binding MemoryGb, StringFormat={}{0:0.0}G}" />
+                    </Grid>
+                </DataTemplate>
+            </Grid.Resources>
+
+            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                <TextBlock Style="{StaticResource MicroLabel}" Margin="0,0,0,4"
+                           Text="T&#8202;O&#8202;P&#8201;&#8201;C&#8202;P&#8202;U" />
+                <ItemsControl ItemsSource="{Binding TopCpu}"
+                              ItemTemplate="{StaticResource CpuRow}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1">
+                <TextBlock Style="{StaticResource MicroLabel}" Margin="0,0,0,4"
+                           Text="T&#8202;O&#8202;P&#8201;&#8201;M&#8202;E&#8202;M" />
+                <ItemsControl ItemsSource="{Binding TopMemory}"
+                              ItemTemplate="{StaticResource MemoryRow}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>
+
+

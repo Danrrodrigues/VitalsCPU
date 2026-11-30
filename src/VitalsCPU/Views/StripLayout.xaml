@@ -1,0 +1,109 @@
+<UserControl x:Class="VitalsCPU.Views.StripLayout"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- One line, no sparkline, CPU top only: the memory list does not fit on a 22 px strip
+         and lives in the card layout instead. -->
+    <StackPanel Orientation="Horizontal" Margin="12,4,50,4" VerticalAlignment="Center">
+        <StackPanel.Resources>
+            <Style x:Key="StripValue" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource DataFont}" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{StaticResource Ink}" />
+                <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="StripUnit" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource DataFont}" />
+                <Setter Property="FontSize" Value="8.5" />
+                <Setter Property="Foreground" Value="{StaticResource Ink}" />
+                <Setter Property="Opacity" Value="0.5" />
+                <Setter Property="Margin" Value="2,0,9,0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <!-- The threshold accent and its pulse have to work in this layout too. -->
+            <Style x:Key="StripCpu" TargetType="TextBlock" BasedOn="{StaticResource StripValue}">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding CpuHot}" Value="True">
+                        <Setter Property="Foreground" Value="{StaticResource Accent}" />
+                        <DataTrigger.EnterActions>
+                            <BeginStoryboard x:Name="SCpu" Storyboard="{StaticResource AlertPulse}" />
+                        </DataTrigger.EnterActions>
+                        <DataTrigger.ExitActions>
+                            <StopStoryboard BeginStoryboardName="SCpu" />
+                        </DataTrigger.ExitActions>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="StripMemory" TargetType="TextBlock" BasedOn="{StaticResource StripValue}">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding MemoryHot}" Value="True">
+                        <Setter Property="Foreground" Value="{StaticResource Accent}" />
+                        <DataTrigger.EnterActions>
+                            <BeginStoryboard x:Name="SMem" Storyboard="{StaticResource AlertPulse}" />
+                        </DataTrigger.EnterActions>
+                        <DataTrigger.ExitActions>
+                            <StopStoryboard BeginStoryboardName="SMem" />
+                        </DataTrigger.ExitActions>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="StripTemperature" TargetType="TextBlock" BasedOn="{StaticResource StripValue}">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding TemperatureHot}" Value="True">
+                        <Setter Property="Foreground" Value="{StaticResource Accent}" />
+                        <DataTrigger.EnterActions>
+                            <BeginStoryboard x:Name="STemp" Storyboard="{StaticResource AlertPulse}" />
+                        </DataTrigger.EnterActions>
+                        <DataTrigger.ExitActions>
+                            <StopStoryboard BeginStoryboardName="STemp" />
+                        </DataTrigger.ExitActions>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </StackPanel.Resources>
+
+        <TextBlock Style="{StaticResource StripCpu}" Text="{Binding Cpu}"
+                   RenderTransformOrigin="0.5,0.5">
+            <TextBlock.RenderTransform><ScaleTransform /></TextBlock.RenderTransform>
+        </TextBlock>
+        <TextBlock Style="{StaticResource StripUnit}" Text="% CPU" />
+
+        <TextBlock Style="{StaticResource StripMemory}" Text="{Binding Memory}"
+                   RenderTransformOrigin="0.5,0.5">
+            <TextBlock.RenderTransform><ScaleTransform /></TextBlock.RenderTransform>
+        </TextBlock>
+        <TextBlock Style="{StaticResource StripUnit}" Text="% MEM" />
+
+        <TextBlock Style="{StaticResource StripTemperature}" Text="{Binding Temperature}"
+                   RenderTransformOrigin="0.5,0.5">
+            <TextBlock.RenderTransform><ScaleTransform /></TextBlock.RenderTransform>
+        </TextBlock>
+        <TextBlock Style="{StaticResource StripUnit}" Text="°C" />
+
+        <Border Width="1" Height="11" Margin="0,0,9,0"
+                Background="{StaticResource Hairline}" VerticalAlignment="Center" />
+
+        <ItemsControl ItemsSource="{Binding TopCpu}" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,10,0">
+                        <TextBlock Style="{StaticResource ListName}" FontWeight="SemiBold"
+                                   Opacity="1" Text="{Binding Name}" VerticalAlignment="Center" />
+                        <TextBlock Style="{StaticResource ListValue}" Margin="4,0,0,0"
+                                   Opacity="0.72" VerticalAlignment="Center"
+                                   Text="{Binding CpuPercent, StringFormat={}{0:0.0}}" />
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>
+
+

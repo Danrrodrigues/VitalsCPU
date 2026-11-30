@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>VitalsCPU</AssemblyName>
+    <RootNamespace>VitalsCPU</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>0.1.0</Version>
+    <!-- WFO0003 tells WinForms apps to drop the manifest DPI settings and call
+         Application.SetHighDpiMode instead. WPF does not honour that API — PerMonitorV2 has
+         to come from the manifest — so the manifest stays and the WinForms advice is muted. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <!-- Background GC keeps a second heap region alive to collect without pausing. This app
+         allocates a trickle once a second and would not notice a pause if it had one, so the
+         memory is a better trade than the latency. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+
+  <!-- Publish only; `dotnet build` is untouched. A plain self-contained publish is 483 files
+       and 176 MB, which is not something anyone wants to unzip for a widget. WPF is not
+       trim-compatible, so single-file with compression is as small as this gets. -->
+  <PropertyGroup>
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- Compression is OFF deliberately. Turning it on takes the download from 149 MB to
+         74 MB, but the assemblies then have to be decompressed into RAM instead of being
+         memory-mapped from the file — measured at +80 MB of private memory, permanently, for
+         a widget whose entire claim is being light. Disk is a one-time annoyance; resident
+         memory is forever. -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- UseWindowsForms adds System.Windows.Forms to the implicit usings, which makes
+         Application, MessageBox and a dozen other WPF types ambiguous. WPF is the UI
+         framework here; WinForms only supplies NotifyIcon and Screen, both referenced
+         fully qualified. -->
+    <Using Remove="System.Windows.Forms" />
+    <!-- The WindowsDesktop implicit-usings set replaces the base SDK one and drops
+         System.IO, which config, logging and the digest all need. -->
+    <Using Include="System.IO" />
+    <!-- System.Drawing collides with WPF on Color, Brushes, FontFamily, Pen, Point, Size and
+         more. The only type needed from it is Rectangle (Screen.WorkingArea returns one), so
+         the namespace goes and the single type comes in by alias. WPF names then resolve
+         cleanly everywhere. -->
+    <Using Remove="System.Drawing" />
+    <Using Include="System.Drawing.Rectangle" Alias="Rectangle" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+  </ItemGroup>
+
+</Project>
