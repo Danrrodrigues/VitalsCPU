@@ -78,8 +78,11 @@ public sealed class TemperatureSensor : IDisposable
 
                 hardware.Update();
 
+                // A sensor reading exactly 0 °C is a sensor that is not reading: virtual machines
+                // expose the CPU node with every temperature pinned at zero. Treating it as a
+                // real value would put a confident "0°" on the overlay.
                 var temperatures = hardware.Sensors
-                    .Where(s => s.SensorType == SensorType.Temperature && s.Value.HasValue)
+                    .Where(s => s.SensorType == SensorType.Temperature && s.Value is > 0)
                     .ToList();
 
                 var index = SensorPick.Choose(
@@ -130,7 +133,7 @@ public sealed class TemperatureSensor : IDisposable
         try
         {
             _cpu.Update();
-            return _sensor.Value;
+            return _sensor.Value is > 0 ? _sensor.Value : null;
         }
         catch (Exception ex)
         {

@@ -229,7 +229,7 @@ These are measurements from one machine, not promises about yours.
 There is no test project. The assertion harness is compiled into the executable:
 
 ```powershell
-./scripts/selfcheck.ps1           # 131 checks, exits non-zero on failure
+./scripts/selfcheck.ps1           # ~150 checks, exits non-zero on failure
 ```
 
 It covers the CPU delta arithmetic, per-process attribution and grouping, EMA smoothing,

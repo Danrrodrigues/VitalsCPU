@@ -239,7 +239,7 @@ São medições de uma máquina, não promessas sobre a sua.
 Não existe projeto de teste. O harness de asserções é compilado dentro do executável:
 
 ```powershell
-./scripts/selfcheck.ps1           # 131 checagens, sai com código ≠ 0 em falha
+./scripts/selfcheck.ps1           # ~150 checagens, sai com código ≠ 0 em falha
 ```
 
 Ele cobre a aritmética de delta de CPU, a atribuição por processo e o agrupamento, a
